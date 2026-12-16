@@ -1,0 +1,2517 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Suno Reference Studio — 레퍼런스 곡 분석 & 수노 프롬프트 자동 완성기</title>
+  <meta name="description" content="레퍼런스 곡과 가수만 입력하면 BPM, 장르, 코드, 키, 악기구성, 보컬 톤 분석 및 Suno 스타일·가사 생성 프롬프트를 자동 완성해주는 스튜디오 웹앱">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <style>
+:root {
+  --bg: #090b12;
+  --bg-elev: #121522;
+  --bg-card: rgba(20, 24, 38, 0.88);
+  --bg-input: #0d101b;
+  --border: #262d45;
+  --border-focus: #8b5cf6;
+  --text: #f3f4f8;
+  --text-muted: #949cb8;
+  --text-dim: #68718f;
+  --purple: #8b5cf6;
+  --purple-hover: #7c3aed;
+  --cyan: #06b6d4;
+  --emerald: #10b981;
+  --amber: #f59e0b;
+  --rose: #f43f5e;
+  --radius-lg: 16px;
+  --radius-md: 11px;
+  --radius-sm: 8px;
+  --shadow-card: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  min-height: 100vh;
+  position: relative;
+  overflow-x: hidden;
+  padding-bottom: 56px;
+}
+
+.bg-glow {
+  position: fixed;
+  width: 520px;
+  height: 520px;
+  border-radius: 50%;
+  filter: blur(130px);
+  opacity: 0.16;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.bg-glow-1 {
+  top: -160px;
+  left: -120px;
+  background: radial-gradient(circle, #8b5cf6, transparent 70%);
+}
+
+.bg-glow-2 {
+  bottom: -180px;
+  right: -120px;
+  background: radial-gradient(circle, #06b6d4, transparent 70%);
+}
+
+.container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 20px;
+  position: relative;
+  z-index: 1;
+}
+
+/* Header */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgba(9, 11, 18, 0.84);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.brand-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #8b5cf6, #ec4899 55%, #06b6d4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  flex-shrink: 0;
+  box-shadow: 0 6px 20px rgba(139, 92, 246, 0.35);
+}
+
+.brand-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.brand-title-row h1 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  background: linear-gradient(90deg, #ffffff, #d8b4fe);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.brand-sub {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  letter-spacing: 0.01em;
+}
+
+.badge-purple {
+  background: rgba(139, 92, 246, 0.16);
+  border-color: rgba(139, 92, 246, 0.4);
+  color: #c4b5fd;
+}
+
+.badge-emerald {
+  background: rgba(16, 185, 129, 0.15);
+  border-color: rgba(16, 185, 129, 0.38);
+  color: #6ee7b7;
+}
+
+.badge-cyan {
+  background: rgba(6, 182, 212, 0.15);
+  border-color: rgba(6, 182, 212, 0.38);
+  color: #67e8f9;
+}
+
+.badge-amber {
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(245, 158, 11, 0.38);
+  color: #fcd34d;
+}
+
+/* History Drawer */
+.history-drawer {
+  background: rgba(16, 20, 34, 0.96);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 0;
+}
+
+.history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.history-header h3 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.history-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.history-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.history-item:hover {
+  border-color: var(--purple);
+  background: rgba(139, 92, 246, 0.1);
+}
+
+.history-item small {
+  color: var(--text-muted);
+}
+
+.empty-note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+/* Main Grid */
+.main-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 22px;
+  margin-top: 24px;
+  align-items: start;
+}
+
+.panel-column,
+.output-column {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sticky-stack {
+  position: sticky;
+  top: 86px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Cards */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(12px);
+}
+
+.card-hero {
+  border-color: rgba(139, 92, 246, 0.38);
+  background: linear-gradient(180deg, rgba(28, 26, 48, 0.9), rgba(18, 22, 36, 0.9));
+}
+
+.card-output {
+  border-color: rgba(6, 182, 212, 0.35);
+}
+
+.card-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(139, 92, 246, 0.2);
+  border: 1px solid rgba(139, 92, 246, 0.5);
+  color: #ddd6fe;
+  font-weight: 800;
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.card-header h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.card-desc {
+  margin: 3px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* Form Fields */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 13px;
+}
+
+.field:last-child {
+  margin-bottom: 0;
+}
+
+.field label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #d7dcf0;
+}
+
+.field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.field-label-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #67e8f9;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.btn-link:hover {
+  color: #a5f3fc;
+}
+
+.lead-field {
+  margin-top: 12px;
+  margin-bottom: 10px;
+}
+
+.req {
+  color: var(--rose);
+}
+
+.opt {
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
+input[type="text"],
+input[type="password"],
+select,
+textarea {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.88rem;
+  padding: 10px 12px;
+  transition: border-color 0.16s, box-shadow 0.16s;
+  outline: none;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-dim);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.18);
+}
+
+textarea {
+  resize: vertical;
+}
+
+.input-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 13px;
+}
+
+.input-row-2 .field,
+.input-row-3 .field {
+  margin-bottom: 0;
+}
+
+.input-row-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 13px;
+}
+
+/* Example Chips */
+.examples-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-top: 4px;
+}
+
+.examples-label {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+
+.chip-example {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  color: #d1d5eb;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.chip-example:hover {
+  background: rgba(139, 92, 246, 0.18);
+  border-color: var(--purple);
+  color: #fff;
+}
+
+/* Language Pills */
+.lang-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lang-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 13px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.15s;
+}
+
+.lang-pill input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.lang-pill:hover {
+  border-color: #424d73;
+  color: var(--text);
+}
+
+.lang-pill:has(input:checked) {
+  background: rgba(139, 92, 246, 0.2);
+  border-color: var(--purple);
+  color: #fff;
+  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.18);
+}
+
+/* Checklist */
+.checklist-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.check-chip {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.check-chip:has(input:checked) {
+  border-color: rgba(139, 92, 246, 0.55);
+  background: rgba(139, 92, 246, 0.1);
+}
+
+.check-chip input {
+  accent-color: var(--purple);
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: pointer;
+}
+
+/* Toggles */
+.toggle-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.toggle-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.toggle-row input {
+  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--cyan);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.toggle-row strong {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.toggle-row span {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: 1px;
+}
+
+/* Output Section */
+.output-topbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.output-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.output-sub {
+  margin: 3px 0 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.subtabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: var(--bg-input);
+  padding: 5px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.subtab {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 8px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.subtab.active {
+  background: rgba(139, 92, 246, 0.24);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(139, 92, 246, 0.5);
+}
+
+.prompt-box-wrap {
+  margin-bottom: 14px;
+}
+
+.prompt-textarea {
+  height: 360px;
+  min-height: 240px;
+  font-family: 'Pretendard', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.83rem;
+  line-height: 1.6;
+  background: #080a10;
+  border-color: #29314d;
+  color: #e8ecf7;
+  padding: 14px;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: inherit;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.15s;
+  font-size: 0.84rem;
+  padding: 8px 14px;
+}
+
+.btn:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+  transform: none;
+  filter: none;
+}
+
+.btn-lg {
+  width: 100%;
+  padding: 12px 16px;
+  font-size: 0.92rem;
+  border-radius: var(--radius-md);
+}
+
+.btn-sm {
+  padding: 7px 12px;
+  font-size: 0.78rem;
+  flex-shrink: 0;
+}
+
+.btn-xs {
+  padding: 4px 10px;
+  font-size: 0.74rem;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #8b5cf6, #6366f1);
+  color: #fff;
+  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.35);
+}
+
+.btn-primary:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.btn-accent {
+  background: linear-gradient(135deg, #06b6d4, #3b82f6);
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(6, 182, 212, 0.25);
+}
+
+.btn-accent:hover {
+  filter: brightness(1.08);
+}
+
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: #3a4468;
+}
+
+.btn-ai {
+  background: var(--bg-input);
+  border-color: var(--border);
+  color: #e5e7f5;
+  padding: 7px 12px;
+  font-size: 0.78rem;
+}
+
+.btn-ai:hover {
+  border-color: var(--cyan);
+  background: rgba(6, 182, 212, 0.12);
+  color: #fff;
+}
+
+.btn-text-danger {
+  background: none;
+  border: none;
+  color: #fda4af;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.pill-count {
+  background: rgba(139, 92, 246, 0.25);
+  color: #ddd6fe;
+  font-size: 0.72rem;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.action-bar {
+  margin-bottom: 12px;
+}
+
+.launch-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.launch-label {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.launch-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Optional Runner */
+.card-runner {
+  padding: 0;
+  overflow: hidden;
+}
+
+.runner-summary {
+  list-style: none;
+  padding: 15px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  user-select: none;
+}
+
+.runner-summary::-webkit-details-marker {
+  display: none;
+}
+
+.runner-summary-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.86rem;
+}
+
+.runner-chevron {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  transition: transform 0.2s;
+}
+
+details[open] .runner-chevron {
+  transform: rotate(180deg);
+}
+
+.runner-body {
+  padding: 0 18px 18px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.key-input-wrap {
+  display: flex;
+  gap: 8px;
+}
+
+.runner-status {
+  font-size: 0.8rem;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(6, 182, 212, 0.12);
+  border: 1px solid rgba(6, 182, 212, 0.35);
+  color: #a5f3fc;
+}
+
+.runner-status.error {
+  background: rgba(244, 63, 94, 0.12);
+  border-color: rgba(244, 63, 94, 0.4);
+  color: #fda4af;
+}
+
+.runner-results {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.result-block {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.result-highlight {
+  border-color: rgba(139, 92, 246, 0.45);
+}
+
+.result-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.result-block-head > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.result-block-head h4 {
+  margin: 0;
+  font-size: 0.84rem;
+}
+
+.result-pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: inherit;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: #e2e8f0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.result-pre.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: #c4b5fd;
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: #14192b;
+  border: 1px solid rgba(16, 185, 129, 0.5);
+  color: #ecfdf5;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+  z-index: 60;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Responsive */
+@media (max-width: 980px) {
+  .main-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sticky-stack {
+    position: static;
+  }
+
+  .prompt-textarea {
+    height: 300px;
+  }
+}
+
+@media (max-width: 640px) {
+  .header-inner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .input-row-2,
+  .input-row-3,
+  .checklist-grid {
+    grid-template-columns: 1fr;
+  }
+}
+  </style>
+</head>
+<body>
+  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18V5l12-2v13"/>
+            <circle cx="6" cy="18" r="3"/>
+            <circle cx="18" cy="16" r="3"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title-row">
+            <h1>Suno Reference Studio</h1>
+            <span class="badge badge-purple">GitHub Pages Ready</span>
+            <span class="badge badge-emerald">Zero-API 복사 지원</span>
+          </div>
+          <p class="brand-sub">곡과 가수만 입력하면 레퍼런스 정밀 분석 + 수노 곡 스타일 + 가사 생성 프롬프트를 즉시 완성합니다</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" id="btn-history-toggle" class="btn btn-ghost" title="최근 입력 기록">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+          </svg>
+          <span>최근 기록</span>
+          <span id="history-count" class="pill-count">0</span>
+        </button>
+        <button type="button" id="btn-reset" class="btn btn-ghost" title="입력 초기화">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>
+          </svg>
+          <span>초기화</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Recent History Drawer -->
+  <section id="history-drawer" class="history-drawer hidden" aria-label="최근 생성 기록">
+    <div class="container">
+      <div class="history-header">
+        <h3>최근 사용한 레퍼런스 곡</h3>
+        <button type="button" id="btn-clear-history" class="btn-text-danger">전체 삭제</button>
+      </div>
+      <div id="history-list" class="history-list">
+        <p class="empty-note">아직 저장된 기록이 없습니다. 프롬프트를 복사하거나 실행하면 자동으로 저장됩니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <main class="container main-grid">
+
+    <!-- Left Column: Inputs & Controls -->
+    <section class="panel-column">
+
+      <!-- Card 1: Reference Song & Artist -->
+      <div class="card card-hero">
+          <div class="card-header">
+            <div class="step-num">1</div>
+            <div>
+              <h2>레퍼런스 곡 &amp; 리드(Lead) 입력</h2>
+              <p class="card-desc">레퍼런스 곡·가수를 입력하고, 전달받은 리드(기획안/초안/가이드)가 있다면 함께 넣어주세요.</p>
+            </div>
+          </div>
+
+        <div class="input-row-2">
+          <div class="field">
+            <label for="input-song">레퍼런스 곡명 <span class="req">*</span></label>
+            <input type="text" id="input-song" placeholder="예: 밤양갱, Supernova, Blinding Lights" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="input-artist">가수 / 아티스트 <span class="req">*</span></label>
+            <input type="text" id="input-artist" placeholder="예: 비비 (BIBI), aespa, The Weeknd" autocomplete="off">
+          </div>
+        </div>
+
+        <div class="field lead-field">
+          <div class="field-label-row">
+            <label for="input-lead">
+              전달받은 리드 (기획안 · 브리프 · 가이드 · 초안 메모)
+              <span class="opt">(입력 시 리드 + 레퍼런스 동시 분석)</span>
+            </label>
+            <div class="field-label-actions">
+              <span id="lead-active-badge" class="badge badge-cyan hidden">리드 동시 분석 ON</span>
+              <button type="button" id="btn-lead-example" class="btn-link">리드 예시 넣기</button>
+            </div>
+          </div>
+          <textarea id="input-lead" rows="3" placeholder="예: 2030 직장인 타겟 퇴근길 힐링 카페 브랜드 캠페인 곡. 너무 무겁지 않고 30초 후렴 훅이 강하게 기억에 남았으면 좋겠음. 브랜드 키워드: 여백, 온기, 밤공기"></textarea>
+        </div>
+
+        <div class="examples-bar">
+          <span class="examples-label">빠른 예시:</span>
+          <button type="button" class="chip-example" data-song="밤양갱" data-artist="비비 (BIBI)" data-theme="달콤 쌉싸름한 이별의 여운">비비 - 밤양갱</button>
+          <button type="button" class="chip-example" data-song="Supernova" data-artist="aespa" data-theme="우주적 에너지와 미래지향적 자신감">aespa - Supernova</button>
+          <button type="button" class="chip-example" data-song="Blinding Lights" data-artist="The Weeknd" data-theme="네온 불빛 아래 새벽 고속도로 질주">The Weeknd - Blinding Lights</button>
+          <button type="button" class="chip-example" data-song="사랑은 늘 도망가" data-artist="임영웅" data-theme="비 오는 밤 오래된 연인을 향한 그리움">임영웅 - 사랑은 늘 도망가</button>
+          <button type="button" class="chip-example" data-song="HAPPY" data-artist="DAY6 (데이식스)" data-theme="청춘의 불안 속에서도 웃고 싶은 마음">DAY6 - HAPPY</button>
+        </div>
+      </div>
+
+      <!-- Card 2: Suno Creation Settings -->
+      <div class="card">
+        <div class="card-header">
+          <div class="step-num">2</div>
+          <div>
+            <h2>수노(Suno) 생성 옵션</h2>
+            <p class="card-desc">비워두면 레퍼런스 곡의 분위기에 맞게 AI가 알아서 최적값으로 제안합니다.</p>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="input-theme">새로 만들 가사 주제 / 키워드 <span class="opt">(선택)</span></label>
+          <input type="text" id="input-theme" placeholder="비워두면 레퍼런스 곡의 정서와 어울리는 새 주제를 AI가 자동 창작합니다">
+        </div>
+
+        <div class="field">
+          <label>가사 언어 선택 <span class="req">*</span></label>
+          <div class="lang-pills" id="lyrics-lang-group" role="radiogroup" aria-label="가사 언어 선택">
+            <label class="lang-pill">
+              <input type="radio" name="lyrics-lang" value="ko" checked>
+              <span>한글 가사 (Korean)</span>
+            </label>
+            <label class="lang-pill">
+              <input type="radio" name="lyrics-lang" value="en">
+              <span>영문 가사 (English)</span>
+            </label>
+            <label class="lang-pill">
+              <input type="radio" name="lyrics-lang" value="ko_en">
+              <span>한영 믹스 (K-Pop)</span>
+            </label>
+            <label class="lang-pill">
+              <input type="radio" name="lyrics-lang" value="ja">
+              <span>일본어 (Japanese)</span>
+            </label>
+            <label class="lang-pill">
+              <input type="radio" name="lyrics-lang" value="instrumental">
+              <span>기악곡 (가사 없음)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="input-row-2">
+          <div class="field">
+            <label for="select-suno-version">곡 스타일 프롬프트 글자 수</label>
+            <select id="select-suno-version">
+              <option value="v5_1000" selected>1,000자 이내 상세 (Suno v4.5 / v5 권장)</option>
+              <option value="v4_200">200자 이내 압축 (Suno v3.5 / v4)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="select-fidelity">레퍼런스 반영 강도</label>
+            <select id="select-fidelity">
+              <option value="close">초밀착 오마주 (사운드/그루브 최대 구현)</option>
+              <option value="balanced" selected>밸런스 재해석 (무드 유지 + 새 멜로디)</option>
+              <option value="creative">창의적 변주 (핵심 DNA만 차용)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="input-row-2">
+          <div class="field">
+            <label for="select-vocal-gender">보컬 성별/구성 <span class="opt">(선택)</span></label>
+            <select id="select-vocal-gender">
+              <option value="auto" selected>레퍼런스 원곡 기준 자동</option>
+              <option value="female">여성 솔로 보컬 (Female Vocal)</option>
+              <option value="male">남성 솔로 보컬 (Male Vocal)</option>
+              <option value="duet">남녀 듀엣 (Male &amp; Female Duet)</option>
+              <option value="group">그룹 / 하모니 (Group Harmonies)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="select-prompt-mode">프롬프트 생성 방식</label>
+            <select id="select-prompt-mode">
+              <option value="all_in_one" selected>올인원 (분석 + 스타일 + 가사 한 번에)</option>
+              <option value="two_step">2단계 대화형 (1차 분석 → 2차 제작)</option>
+              <option value="quick">핵심 요약 + 빠른 결과 출력</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="input-extra">추가 요청사항 <span class="opt">(선택)</span></label>
+          <textarea id="input-extra" rows="2" placeholder="예: 후렴에서 일렉기타가 강하게 터지게 해줘, 인트로는 피아노 독주로 시작, 3분 내외의 라디오 에딧 구성 등"></textarea>
+        </div>
+      </div>
+
+      <!-- Card 3: Analysis Checklist & Options -->
+      <div class="card">
+        <div class="card-header">
+          <div class="step-num">3</div>
+          <div>
+            <h2>정밀 분석 항목 &amp; 안전 규칙</h2>
+            <p class="card-desc">생성형 AI에게 분석을 지시할 음악적 요소를 선택하세요.</p>
+          </div>
+        </div>
+
+        <div class="checklist-grid" id="analysis-checklist">
+          <label class="check-chip">
+            <input type="checkbox" value="bpm" checked>
+            <span>BPM &amp; 박자/그루브</span>
+          </label>
+          <label class="check-chip">
+            <input type="checkbox" value="genre" checked>
+            <span>장르 &amp; 서브장르</span>
+          </label>
+          <label class="check-chip">
+            <input type="checkbox" value="key_chord" checked>
+            <span>키(Key) &amp; 코드 진행</span>
+          </label>
+          <label class="check-chip">
+            <input type="checkbox" value="instruments" checked>
+            <span>악기 구성 &amp; 편곡</span>
+          </label>
+          <label class="check-chip">
+            <input type="checkbox" value="vocal" checked>
+            <span>보컬 톤 &amp; 창법</span>
+          </label>
+          <label class="check-chip">
+            <input type="checkbox" value="structure" checked>
+            <span>곡 구조 &amp; 다이내믹</span>
+          </label>
+          <label class="check-chip">
+            <input type="checkbox" value="mix" checked>
+            <span>믹싱 &amp; 사운드 질감</span>
+          </label>
+          <label class="check-chip">
+            <input type="checkbox" value="emotion" checked>
+            <span>정서 &amp; 작사 작법</span>
+          </label>
+        </div>
+
+        <div class="toggle-list">
+          <label class="toggle-row">
+            <input type="checkbox" id="toggle-song-title" checked>
+            <div>
+              <strong>추천 곡 제목(Song Title) 함께 생성</strong>
+              <span>곡 분위기와 가사에 어울리는 세련된 오리지널 곡 제목 후보를 함께 뽑아줍니다.</span>
+            </div>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="toggle-metatags" checked>
+            <div>
+              <strong>송폼별 악기 구성·보컬 지시어 삽입 ([Intro], [Verse], [Chorus] 등)</strong>
+              <span>인트로부터 아웃트로까지 각 송폼마다 구체적인 악기 레이어, 리듬 변화, 보컬 톤 지시어를 함께 넣습니다.</span>
+            </div>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="toggle-native-lyrics" checked>
+            <div>
+              <strong>원어민 수준 자연스러움 &amp; 세련된 문법·감각 작사 규칙</strong>
+              <span>번역투나 문법 오류 없이 원어민이 듣고 불렀을 때 세련되고 감각적으로 들리도록 지시합니다.</span>
+            </div>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="toggle-no-artist-name" checked>
+            <div>
+              <strong>수노 저작권 안전 필터 (아티스트·원곡명 자동 제외)</strong>
+              <span>Suno Style 및 가사에 원곡 가수명/제목이 들어가지 않고 순수 음악 용어로만 치환되도록 지시합니다.</span>
+            </div>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="toggle-prompt-lang">
+            <div>
+              <strong>프롬프트 지시문 영문 모드 (English Instruction)</strong>
+              <span>해외 모델이나 영문 지시문을 선호할 때 사용합니다. (체크 해제 시 한국어 지시문)</span>
+            </div>
+          </label>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Right Column: Live Output & AI Execution -->
+    <section class="output-column">
+      <div class="sticky-stack">
+
+        <!-- Output Card -->
+        <div class="card card-output">
+          <div class="output-topbar">
+            <div>
+              <h2 class="output-title">완성된 AI 프롬프트</h2>
+              <p id="output-subtitle" class="output-sub">곡과 가수를 입력하면 그대로 복사할 프롬프트가 완성됩니다.</p>
+            </div>
+            <span id="prompt-char-badge" class="badge badge-cyan">0자</span>
+          </div>
+
+          <!-- Two-step tabs (shown only in two_step mode) -->
+          <div id="two-step-tabs" class="subtabs hidden">
+            <button type="button" class="subtab active" data-step="1">1단계: 레퍼런스 정밀 분석 프롬프트</button>
+            <button type="button" class="subtab" data-step="2">2단계: 분석 기반 수노 제작 프롬프트</button>
+          </div>
+
+          <!-- Prompt Box -->
+          <div class="prompt-box-wrap">
+            <textarea id="prompt-output" class="prompt-textarea" readonly aria-label="완성된 프롬프트"></textarea>
+          </div>
+
+          <!-- Primary Copy & Quick AI Launch Buttons -->
+          <div class="action-bar">
+            <button type="button" id="btn-copy-prompt" class="btn btn-primary btn-lg">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              <span>프롬프트 전체 복사</span>
+            </button>
+          </div>
+
+          <div class="launch-bar">
+            <span class="launch-label">복사 후 바로 열기:</span>
+            <div class="launch-buttons">
+              <button type="button" class="btn btn-ai" data-ai-url="https://chatgpt.com/">
+                <span>ChatGPT</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              </button>
+              <button type="button" class="btn btn-ai" data-ai-url="https://gemini.google.com/app">
+                <span>Gemini</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              </button>
+              <button type="button" class="btn btn-ai" data-ai-url="https://claude.ai/new">
+                <span>Claude</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Optional BYOK Direct AI Runner -->
+        <details class="card card-runner" id="runner-details">
+          <summary class="runner-summary">
+            <div class="runner-summary-left">
+              <span class="badge badge-amber">선택 기능</span>
+              <strong>앱 안에서 AI 바로 실행하기 (API 키 보유 시)</strong>
+            </div>
+            <span class="runner-chevron">▼</span>
+          </summary>
+
+          <div class="runner-body">
+            <p class="card-desc">
+              별도 AI 탭에 붙여넣지 않고 이 페이지에서 바로 결과를 받아 <strong>분석 / 수노 스타일 / 가사</strong>를 각각 복사할 수 있습니다.
+              입력하신 API 키는 서버로 전송되지 않고 내 브라우저(localStorage)에만 저장됩니다.
+            </p>
+
+            <div class="input-row-2">
+              <div class="field">
+                <label for="select-provider">AI 제공자</label>
+                <select id="select-provider">
+                  <option value="gemini" selected>Google Gemini API</option>
+                  <option value="openai">OpenAI API</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="input-model">모델명</label>
+                <input type="text" id="input-model" value="gemini-2.5-flash" placeholder="gemini-2.5-flash 또는 gpt-4o-mini">
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="input-api-key">API Key</label>
+              <div class="key-input-wrap">
+                <input type="password" id="input-api-key" placeholder="AIza... 또는 sk-...">
+                <button type="button" id="btn-save-key" class="btn btn-ghost btn-sm">키 저장</button>
+              </div>
+            </div>
+
+            <button type="button" id="btn-run-ai" class="btn btn-accent btn-lg">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <span>이 앱에서 바로 분석 &amp; 수노 프롬프트 생성</span>
+            </button>
+
+            <div id="runner-status" class="runner-status hidden"></div>
+
+            <!-- Parsed Result Cards -->
+            <div id="runner-results" class="runner-results hidden">
+              <div class="result-block">
+                <div class="result-block-head">
+                  <h4 id="res-analysis-title">1. 레퍼런스 정밀 분석</h4>
+                  <button type="button" class="btn btn-ghost btn-xs copy-result-btn" data-target="res-analysis">복사</button>
+                </div>
+                <pre id="res-analysis" class="result-pre"></pre>
+              </div>
+
+              <div class="result-block result-highlight" id="res-title-block">
+                <div class="result-block-head">
+                  <h4>2. 추천 곡 제목 (Song Title)</h4>
+                  <button type="button" class="btn btn-primary btn-xs copy-result-btn" data-target="res-title">제목 복사</button>
+                </div>
+                <pre id="res-title" class="result-pre"></pre>
+              </div>
+
+              <div class="result-block result-highlight">
+                <div class="result-block-head">
+                  <div>
+                    <h4>3. Suno Style of Music (1,000자 이내)</h4>
+                    <span id="res-style-count" class="badge badge-purple">0자</span>
+                  </div>
+                  <button type="button" class="btn btn-primary btn-xs copy-result-btn" data-target="res-style">스타일 복사</button>
+                </div>
+                <pre id="res-style" class="result-pre mono"></pre>
+              </div>
+
+              <div class="result-block result-highlight">
+                <div class="result-block-head">
+                  <h4>4. Suno Lyrics (송폼별 지시어 포함)</h4>
+                  <button type="button" class="btn btn-primary btn-xs copy-result-btn" data-target="res-lyrics">가사 복사</button>
+                </div>
+                <pre id="res-lyrics" class="result-pre"></pre>
+              </div>
+            </div>
+          </div>
+        </details>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+(function (global) {
+  'use strict';
+
+  const ANALYSIS_ITEMS = {
+    bpm: {
+      ko: 'BPM 및 박자/그루브 (정확한 템포 수치, 타임 시그니처, 스윙/싱코페이션/바운스 감각)',
+      en: 'BPM, Time Signature & Groove (exact tempo, rhythmic feel, swing/syncopation)'
+    },
+    genre: {
+      ko: '장르 및 서브장르 (시대적 사운드 계보, 크로스오버 요소, 프로덕션 문법)',
+      en: 'Genre & Subgenre (era aesthetics, sonic lineage, crossover production traits)'
+    },
+    key_chord: {
+      ko: '키(Key) 및 코드 진행 (조성, 스케일/모드, 벌스·코러스 대표 코드 진행 및 보이싱 특징)',
+      en: 'Key & Chord Progression (tonal center, scale/mode, verse & chorus chord progressions, voicing)'
+    },
+    instruments: {
+      ko: '악기 구성 및 편곡 레이어 (드럼/퍼커션, 베이스, 코드 악기, 리드/신스, 스트링/브라스 등)',
+      en: 'Instrumentation & Arrangement Layers (drums, bass, harmonic instruments, leads, strings/brass)'
+    },
+    vocal: {
+      ko: '보컬 톤 및 창법 (음색 질감, 음역대, 발성/호흡법, 비브라토, 더블링/하모니/애드리브)',
+      en: 'Vocal Tone & Delivery (timbre, register, breathiness/belting, vibrato, harmonies/ad-libs)'
+    },
+    structure: {
+      ko: '곡 구조 및 에너지 다이내믹 (Intro-Verse-Pre-Chorus-Chorus-Bridge-Outro 전개와 빌드업/드롭)',
+      en: 'Song Structure & Dynamics (section-by-section energy arc, build-ups, drops, breakdowns)'
+    },
+    mix: {
+      ko: '믹싱 및 사운드 질감 (공간감/리버브, 아날로그/로파이/하이파이 질감, 스테레오 이미지, 펀치감)',
+      en: 'Mix & Sonic Texture (spatial reverb/delay, analog warmth vs modern crispness, stereo depth)'
+    },
+    emotion: {
+      ko: '정서, 무드 및 작사 작법 (스토리텔링 화법, 라임/훅 배치, 청자 몰입 포인트)',
+      en: 'Mood & Lyricism (emotional arc, storytelling style, hook placement, phrasing)'
+    }
+  };
+
+  const FIDELITY_MAP = {
+    close: {
+      ko: '초밀착 오마주 (원곡의 BPM, 리듬 그루브, 코드 색채, 편곡 질감, 보컬 뉘앙스를 최대한 충실히 재현하되 멜로디와 가사는 완전히 새로운 오리지널로 창작)',
+      en: 'Close Sonic Homage (faithfully mirror the reference BPM, groove, harmonic color, instrumentation, and vocal texture while writing 100% original melody/lyrics)'
+    },
+    balanced: {
+      ko: '밸런스 재해석 (원곡의 핵심 무드, 장르적 DNA, 템포대, 보컬 톤을 유지하면서 새롭고 완성도 높은 현대적 편곡·멜로디 흐름으로 재해석)',
+      en: 'Balanced Reinterpretation (preserve core mood, genre DNA, tempo pocket, and vocal feel while crafting fresh arrangement dynamics and hooky structure)'
+    },
+    creative: {
+      ko: '창의적 변주 (분석된 음악적 핵심 요소만 영감으로 차용하고, 신선한 악기 조합이나 장르적 변주를 더해 독창적인 트랙으로 발전)',
+      en: 'Creative Evolution (use the analyzed sonic DNA as a foundation while introducing fresh instrumentation and unexpected dynamic twists)'
+    }
+  };
+
+  const LYRICS_LANG_MAP = {
+    ko: { ko: '한글 가사 (Korean)', en: 'Korean' },
+    en: { ko: '영문 가사 (English)', en: 'English' },
+    ko_en: { ko: '한영 믹스 가사 (Korean + English K-Pop 스타일)', en: 'Korean + English Mix (modern K-Pop bilingual hooks)' },
+    ja: { ko: '일본어 가사 (Japanese)', en: 'Japanese' },
+    instrumental: { ko: '기악곡 (가사 없음 / Instrumental)', en: 'Instrumental (No sung lyrics)' }
+  };
+
+  const VOCAL_GENDER_MAP = {
+    auto: { ko: '레퍼런스 원곡의 보컬 성별 및 구성을 그대로 따름', en: 'Match the reference artist/track vocal configuration' },
+    female: { ko: '여성 솔로 보컬 (Female Vocal)', en: 'Female Solo Vocal' },
+    male: { ko: '남성 솔로 보컬 (Male Vocal)', en: 'Male Solo Vocal' },
+    duet: { ko: '남녀 듀엣 보컬 (Male & Female Duet)', en: 'Male & Female Duet' },
+    group: { ko: '그룹 보컬 & 다층 하모니 (Group Harmonies)', en: 'Group Vocals & Layered Harmonies' }
+  };
+
+  function getSelectedChecklistText(selectedKeys, isEnglish) {
+    const keys = selectedKeys && selectedKeys.length ? selectedKeys : Object.keys(ANALYSIS_ITEMS);
+    return keys
+      .filter((key) => ANALYSIS_ITEMS[key])
+      .map((key, idx) => `${idx + 1}. ${ANALYSIS_ITEMS[key][isEnglish ? 'en' : 'ko']}`)
+      .join('\n');
+  }
+
+  function buildStyleConstraint(config, isEnglish) {
+    const isV5 = config.sunoVersion === 'v5_1000';
+    if (isEnglish) {
+      return isV5
+        ? 'Suno Style Limit (1,000 chars max): Write rich, comma-separated English musical descriptors strictly within 1,000 characters (recommended 650–950 characters, NEVER exceed 1,000 characters). Include exact BPM, key/mode feel, subgenre, detailed instrumentation, vocal tone/delivery, mix texture, and dynamic arrangement flow.'
+        : 'Suno Style Limit (200 chars max): Write concise, high-impact English tags strictly under 200 characters (comma-separated). Prioritize genre, BPM, core instruments, vocal tone, and mood.';
+    }
+    return isV5
+      ? '곡 스타일 프롬프트 분량 규칙: 반드시 **영문(English)**으로 작성하고 **공백 포함 1,000자 이내**(권장 650~950자, 절대 1,000자 초과 금지)로 작성하세요. 쉼표 구분 태그와 짧은 편곡 묘사를 조합해 BPM, 키/모드, 세부 장르, 악기 구성, 보컬 톤/창법, 믹싱 질감, 곡 전개 다이내믹을 빠짐없이 담아주세요.'
+      : '곡 스타일 프롬프트 분량 규칙: 반드시 **영문(English)**으로 작성하고 **공백 포함 200자 이내**(절대 200자 초과 금지)로 핵심 장르, BPM, 대표 악기, 보컬 톤, 무드 태그만 고밀도로 압축해 주세요.';
+  }
+
+  function buildTitleInstruction(config, isEnglish) {
+    if (config.includeTitle === false) return '';
+    const langLabel = (LYRICS_LANG_MAP[config.lyricsLang] || LYRICS_LANG_MAP.ko)[isEnglish ? 'en' : 'ko'];
+    if (isEnglish) {
+      return `- Song Title Generation: Propose 1 primary recommended title and 3 alternative original titles tailored to the track's mood, theme, and language (${langLabel}). Never reuse or imitate the reference song's title.`;
+    }
+    return `- 곡 제목 생성: 가사 주제·무드·언어(${langLabel})에 어울리는 감각적이고 기억에 남는 오리지널 곡 제목을 **메인 추천 1개 + 대안 3개**로 뽑아주세요. (원곡 제목과 겹치거나 유사하지 않은 완전한 새 제목)`;
+  }
+
+  function buildSafetyRule(config, isEnglish) {
+    if (!config.noArtistName) return '';
+    if (isEnglish) {
+      return '- STRICT COPYRIGHT & FILTER RULE: NEVER mention the reference artist name, band name, or original song title inside `SONG TITLE`, `SUNO STYLE OF MUSIC`, or `SUNO LYRICS`. Translate every sonic trait purely into musical, acoustic, vocal, and production terminology.';
+    }
+    return '- 저작권·필터 안전 규칙(필수): `추천 곡 제목`, `SUNO STYLE OF MUSIC`, `SUNO LYRICS` 안에는 원곡 가수명, 그룹명, 원곡 제목을 절대 포함하지 마세요. 모든 특징을 순수 음악·악기·보컬·프로덕션 용어로만 번역해 작성해야 Suno에서 차단되지 않습니다.';
+  }
+
+  function buildNativeQualityRule(config, isEnglish) {
+    if (config.nativeLyrics === false || config.lyricsLang === 'instrumental') return '';
+    const lang = config.lyricsLang || 'ko';
+
+    if (isEnglish) {
+      const langDetail = {
+        ko: 'Write in natural, idiomatic, contemporary Korean. Avoid stiff translation-ese, awkward spacing, or unnatural syllable breaks; make imagery vivid, poetic, and effortlessly singable by a native Korean vocalist.',
+        en: 'Write in authentic, idiomatic, grammatically flawless English that sounds completely natural to a native English speaker. Avoid clunky phrasing, unnatural stress patterns, forced rhymes, or "translation-ese". Use vivid sensory imagery and modern conversational cadence.',
+        ko_en: 'Ensure BOTH the Korean lines and English hooks sound completely natural to native speakers—grammatically accurate, culturally idiomatic, sophisticated, and free of awkward Konglish or forced rhymes.',
+        ja: 'Write in natural, grammatically accurate Japanese with authentic particles, idiomatic phrasing, and smooth mora rhythm that sounds effortless when sung by a native Japanese vocalist.'
+      }[lang] || '';
+
+      return `- Native-Level Lyric Quality (CRITICAL): ${langDetail}`;
+    }
+
+    const langDetailKo = {
+      ko: '한국어 원어민이 듣고 불렀을 때 어색한 번역투, 부자연스러운 조사/어순, 억지 라임이나 음절 끊김이 전혀 없도록 문법적으로 완벽하면서도 세련되고 감각적인 시적·구어체 표현으로 작사하세요.',
+      en: '영어 원어민이 들었을 때 전혀 이질감 없이 세련되고 감각적으로 들리도록 작성하세요. 어색한 직역투(콩글리시), 문법 오류, 억지 운율이나 강세(Stress) 충돌을 철저히 피하고, 실제 영미권 아티스트가 부르는 듯한 자연스러운 관용구·은유·호흡감으로 작사하세요.',
+      ko_en: '한국어 파트와 영어 파트 모두 각각의 원어민이 들었을 때 문법적으로 정확하고 세련되며 감각적으로 들리도록 작성하세요. 어색한 콩글리시나 번역투를 배제하고 두 언어가 멜로디 리듬 위에서 자연스럽게 어우러지게 만드세요.',
+      ja: '일본어 원어민이 듣고 불렀을 때 문법, 조사, 어휘 선택, 모라(박자) 호흡이 전혀 어색하지 않고 세련되고 감각적으로 들리도록 작사하세요.'
+    }[lang] || '';
+
+    return `- 원어민 수준 작사 완성도 (필수): ${langDetailKo}`;
+  }
+
+  function buildLyricsInstruction(config, isEnglish) {
+    const langLabel = (LYRICS_LANG_MAP[config.lyricsLang] || LYRICS_LANG_MAP.ko)[isEnglish ? 'en' : 'ko'];
+    const isInstrumental = config.lyricsLang === 'instrumental';
+
+    if (isInstrumental) {
+      return isEnglish
+        ? `- Instrumental Mode: Do NOT write sung lyrics. Instead, build a full song-form arrangement cue sheet with explicit instrumentation and dynamics inside every bracketed section ([Intro - ...], [Theme A - ...], [Build-up - ...], [Climax / Drop - ...], [Breakdown - ...], [Outro - ...]), and include "Instrumental" in Style of Music.`
+        : `- 기악곡(Instrumental) 모드: 부르는 가사 대신 인트로부터 아웃트로까지 각 송폼별 악기 구성과 편곡 전개가 드러나는 메타태그 구성표([Intro - ...], [Main Theme - ...], [Build-up - ...], [Climax - ...], [Breakdown - ...], [Outro - ...])를 작성하고, Style of Music에도 반드시 \`Instrumental\`을 포함하세요.`;
+    }
+
+    const themeLine = config.theme
+      ? (isEnglish ? `Lyric Theme / Concept: "${config.theme}"` : `가사 주제/키워드: "${config.theme}"`)
+      : (isEnglish ? 'Lyric Theme: Automatically craft an original story/theme that fits the emotional atmosphere of the reference song.' : '가사 주제: 레퍼런스 곡의 정서와 잘 어울리는 독창적인 새 주제·스토리를 자동으로 설정하여 작성');
+
+    const metaTagRule = config.useMetatags !== false
+      ? (isEnglish
+          ? [
+              `Song-Form Instrumentation & Vocal Directives (REQUIRED): Start with the initial instrumentation setup and write concrete arrangement, instrument layer, rhythm/dynamic, and vocal delivery cues inside square brackets for EVERY song section.`,
+              `  Example structure:`,
+              `  [Intro - Warm Rhodes electric piano, subtle vinyl crackle, soft finger-snap groove]`,
+              `  [Verse 1 - Minimal upright bass, brushed snare, intimate breathy vocal]`,
+              `  [Pre-Chorus - Rising analog synth pad, snare roll build-up, lifted vocal intensity]`,
+              `  [Chorus - Full band explosion, punchy 808 & wide synth chords, layered harmonies, soaring vocal]`,
+              `  [Instrumental Break - Melodic lead guitar / synth motif over tight groove]`,
+              `  [Verse 2 - Tighter hi-hat groove, added rhythmic guitar, confident delivery]`,
+              `  [Bridge - Stripped-back piano & lush strings, emotional falsetto, dramatic pause]`,
+              `  [Final Chorus - Peak dynamic energy, ad-libs, double-tracked chorus harmonies]`,
+              `  [Outro - Clean arpeggio, warm reverb tail, fading vocal ad-libs]`
+            ].join('\n')
+          : [
+              `송폼별 악기 구성·편곡·보컬 지시어 삽입(필수): 인트로의 초기 악기 세팅부터 아웃트로까지 **모든 송폼 섹션마다** 대괄호([ ]) 안에 해당 구간의 악기 구성, 리듬/다이내믹 변화, 보컬 톤 디렉팅을 구체적으로 적어주세요.`,
+              `  예시 형식:`,
+              `  [Intro - Warm Rhodes electric piano, subtle vinyl crackle, soft finger-snap groove]`,
+              `  [Verse 1 - Minimal bassline, brushed snare, intimate breathy vocal]`,
+              `  [Pre-Chorus - Rising analog synth pad, snare roll build-up, lifted vocal tension]`,
+              `  [Chorus - Punchy drums, wide lush chords, layered backing harmonies, powerful belt]`,
+              `  [Interlude - Melodic lead instrument solo over tight rhythm pocket]`,
+              `  [Verse 2 - Added rhythmic guitar/percussion layer, groovier vocal phrasing]`,
+              `  [Bridge - Stripped-back piano & warm strings, emotional falsetto, dramatic pause]`,
+              `  [Final Chorus - Peak explosive energy, soaring ad-libs, rich choir harmonies]`,
+              `  [Outro - Instruments gradually fading out, clean reverb tail, soft whisper ad-lib]`
+            ].join('\n'))
+      : (isEnglish
+          ? 'Keep section markers minimal ([Verse], [Chorus], [Bridge], [Outro]).'
+          : '섹션 구분은 기본 태그([Verse], [Chorus], [Bridge], [Outro])만 깔끔하게 표기하세요.');
+
+    const nativeRule = buildNativeQualityRule(config, isEnglish);
+
+    if (isEnglish) {
+      return [
+        `- Lyrics Language: ${langLabel}`,
+        `- ${themeLine}`,
+        `- ${metaTagRule}`,
+        nativeRule,
+        `- Match syllable density, rhythmic phrasing, and hook cadence to the analyzed BPM and groove so the melody flows naturally in Suno.`
+      ].filter(Boolean).join('\n');
+    }
+
+    return [
+      `- 가사 언어: ${langLabel}`,
+      `- ${themeLine}`,
+      `- ${metaTagRule}`,
+      nativeRule,
+      `- 앞서 분석한 BPM과 리듬 그루브에 맞춰 음절 수(리듬감)와 호흡, 후렴 훅(Hook)의 타격감이 자연스럽게 떨어지도록 작사하세요.`
+    ].filter(Boolean).join('\n');
+  }
+
+  function buildLeadAnalysisBlock(leadText, isEnglish) {
+    if (!leadText) return '';
+    if (isEnglish) {
+      return [
+        `[Incoming Lead / Creative Brief]`,
+        `"""`,
+        leadText,
+        `"""`,
+        ``,
+        `[Lead Analysis Checklist]`,
+        `1. Core Objective, Target Audience & Perspective (brand/campaign goal, listener persona, narrative voice)`,
+        `2. Mandatory Keywords, Messaging & Emotional Arc (key phrases to preserve, story progression, hook focus)`,
+        `3. Sonic & Structural Constraints from Lead (requested tempo/energy, hook timing, mood boundaries)`,
+        `4. Lead × Reference Fusion Strategy (how to blend the incoming lead's requirements with the reference track's sonic DNA)`
+      ].join('\n');
+    }
+
+    return [
+      `[입력된 리드 (기획안 · 브리프 · 가이드 · 초안 메모)]`,
+      `"""`,
+      leadText,
+      `"""`,
+      ``,
+      `[리드 정밀 분석 항목]`,
+      `1. 리드 핵심 목적 · 타겟 청자 · 화자 시점 (프로젝트/캠페인 의도, 청자 페르소나, 전달 톤앤매너)`,
+      `2. 필수 반영 키워드 · 스토리라인 · 감정 곡선 (살려야 할 핵심 문구/메시지, 기승전결 포인트)`,
+      `3. 리드 내 사운드/구성 요구사항 및 제약조건 (요청된 에너지감, 훅 배치, 피해야 할 요소 등)`,
+      `4. 리드 × 레퍼런스 융합 전략 (입력된 리드의 기획 의도와 레퍼런스 곡의 음악적 DNA를 어떻게 조화시킬지 디렉팅)`
+    ].join('\n');
+  }
+
+  function buildOutputFormatSection(config, mode, isEnglish) {
+    const includeTitle = config.includeTitle !== false;
+    const hasLead = Boolean((config.lead || '').trim());
+    const analysisHeader = hasLead
+      ? '=== 1. 리드 & 레퍼런스 정밀 분석 ==='
+      : '=== 1. 레퍼런스 정밀 분석 ===';
+
+    const titleBlock = includeTitle
+      ? (isEnglish
+          ? [
+              `=== 2. 추천 곡 제목 (SONG TITLE) ===`,
+              `(1 Main Recommended Title + 3 Alternative Titles fitting the mood & language)`,
+              ``
+            ].join('\n')
+          : [
+              `=== 2. 추천 곡 제목 (SONG TITLE) ===`,
+              `(메인 추천 제목 1개 + 대안 제목 3개)`,
+              ``
+            ].join('\n'))
+      : '';
+
+    const styleNum = includeTitle ? '3' : '2';
+    const lyricsNum = includeTitle ? '4' : '3';
+
+    if (mode === 'two_step') {
+      return isEnglish
+        ? [
+            `[Required Output Format — Follow Exact Delimiters]`,
+            titleBlock +
+            `=== ${styleNum}. SUNO STYLE OF MUSIC ===`,
+            `(Output ONLY the copy-ready English Suno Style string strictly within the character limit—no quotes, no commentary)`,
+            ``,
+            `=== ${lyricsNum}. SUNO LYRICS ===`,
+            `(Output ONLY the copy-ready lyrics with song-form instrumentation/vocal meta-tags here)`
+          ].join('\n')
+        : [
+            `[출력 형식 — 아래 구분선을 정확히 지켜서 바로 복사할 수 있게 출력해 주세요]`,
+            titleBlock +
+            `=== ${styleNum}. SUNO STYLE OF MUSIC ===`,
+            `(따옴표나 부연 설명 없이, 수노 Style 입력창에 바로 붙여넣을 1,000자 이내 영문 스타일 프롬프트만 단독 출력)`,
+            ``,
+            `=== ${lyricsNum}. SUNO LYRICS ===`,
+            `(부연 설명 없이, 송폼별 악기·보컬 지시어가 포함된 가사만 단독 출력)`
+          ].join('\n');
+    }
+
+    const analysisDesc = mode === 'quick'
+      ? (hasLead
+          ? (isEnglish ? '(Concise bullet-point analysis of both the incoming Lead and the Reference Track + fusion direction)' : '(입력된 리드 핵심 요약 + 레퍼런스 곡 핵심 분석 + 융합 방향 6~8줄)')
+          : (isEnglish ? '(Concise bullet-point analysis)' : '(핵심 요약 분석 5~7줄)'))
+      : (hasLead
+          ? (isEnglish
+              ? '(Structured report with [A. Incoming Lead Analysis], [B. Reference Track Analysis], and [C. Lead × Reference Fusion Direction])'
+              : '([A. 입력된 리드 분석] / [B. 레퍼런스 곡 정밀 분석] / [C. 리드 × 레퍼런스 융합 전략] 순으로 상세 리포트 작성)')
+          : (isEnglish ? '(Detailed breakdown covering all checklist items above)' : '(위 분석 항목별 상세 리포트 — BPM, 장르, 키/코드 진행, 악기 레이어, 보컬 톤, 곡 구조 등 구체적 서술)'));
+
+    return isEnglish
+      ? [
+          `[Required Output Format — Follow Exact Section Headers]`,
+          analysisHeader,
+          analysisDesc,
+          ``,
+          titleBlock +
+          `=== ${styleNum}. SUNO STYLE OF MUSIC ===`,
+          `(Output ONLY the copy-ready English Suno Style string strictly within the character limit—no quotation marks, no extra commentary)`,
+          ``,
+          `=== ${lyricsNum}. SUNO LYRICS ===`,
+          `(Output ONLY the copy-ready Lyrics with song-form instrumentation/vocal meta-tags—no extra commentary)`
+        ].join('\n')
+      : [
+          `[출력 형식 — 아래 구분선 제목을 정확히 지켜서 바로 복사할 수 있게 작성해 주세요]`,
+          analysisHeader,
+          analysisDesc,
+          ``,
+          titleBlock +
+          `=== ${styleNum}. SUNO STYLE OF MUSIC ===`,
+          `(따옴표나 부연 설명 없이, 수노 Style 입력창에 그대로 복사해 넣을 영문 스타일 프롬프트만 출력 — 1,000자 이내 준수)`,
+          ``,
+          `=== ${lyricsNum}. SUNO LYRICS ===`,
+          `(부연 설명 없이, 악기 구성·송폼별 지시어가 포함된 가사만 단독 출력)`
+        ].join('\n');
+  }
+
+  function joinLines(lines) {
+    const cleaned = [];
+    for (const line of lines) {
+      if (line === null || line === undefined || line === false) continue;
+      if (line === '' && (cleaned.length === 0 || cleaned[cleaned.length - 1] === '')) continue;
+      cleaned.push(line);
+    }
+    while (cleaned.length && cleaned[cleaned.length - 1] === '') cleaned.pop();
+    return cleaned.join('\n');
+  }
+
+  function generatePrompt(rawConfig) {
+    const song = (rawConfig.song || '').trim() || '[레퍼런스 곡명]';
+    const artist = (rawConfig.artist || '').trim() || '[가수/아티스트]';
+    const leadText = (rawConfig.lead || '').trim();
+    const hasLead = Boolean(leadText);
+    const isEnglish = Boolean(rawConfig.promptLangEn);
+    const mode = rawConfig.promptMode || 'all_in_one';
+    const step = rawConfig.twoStepTab === 2 ? 2 : 1;
+
+    const fidelityText = (FIDELITY_MAP[rawConfig.fidelity] || FIDELITY_MAP.balanced)[isEnglish ? 'en' : 'ko'];
+    const vocalText = (VOCAL_GENDER_MAP[rawConfig.vocalGender] || VOCAL_GENDER_MAP.auto)[isEnglish ? 'en' : 'ko'];
+    const checklistText = getSelectedChecklistText(rawConfig.analysisItems, isEnglish);
+    const leadBlock = hasLead ? buildLeadAnalysisBlock(leadText, isEnglish) : null;
+    const styleConstraint = buildStyleConstraint(rawConfig, isEnglish);
+    const titleInstruction = buildTitleInstruction(rawConfig, isEnglish) || null;
+    const safetyRule = buildSafetyRule(rawConfig, isEnglish) || null;
+    const lyricsInstruction = buildLyricsInstruction(rawConfig, isEnglish);
+    const outputFormat = buildOutputFormatSection(rawConfig, mode, isEnglish);
+    const extraLine = rawConfig.extra && rawConfig.extra.trim()
+      ? (isEnglish ? `- Additional User Direction: ${rawConfig.extra.trim()}` : `- 추가 요청사항: ${rawConfig.extra.trim()}`)
+      : null;
+
+    if (mode === 'two_step') {
+      if (step === 1) {
+        return isEnglish
+          ? joinLines([
+              `You are a veteran music producer, A&R creative director, arranger, and vocal director.`,
+              hasLead
+                ? `Analyze BOTH the incoming Creative Lead below AND the reference track "${song}" by "${artist}" in thorough detail, then define how to synthesize them.`
+                : `Analyze the reference track "${song}" by "${artist}" in thorough technical and musical detail.`,
+              ``,
+              leadBlock,
+              ``,
+              `[${hasLead ? 'Reference Track Analysis Checklist' : 'Analysis Checklist'}]`,
+              checklistText,
+              ``,
+              `[Output Guidelines]`,
+              `- Provide concrete estimates (e.g., exact BPM range, musical key, Roman numeral or actual chord progression, specific synth/drum/guitar tones, vocal register and technique).`,
+              `- If any detail varies across sections (Verse vs. Chorus), break it down clearly.`,
+              hasLead ? `- Clearly map out how the incoming Lead's goals, keywords, and constraints integrate with the Reference track's sound.` : null,
+              `- Keep the analysis structured with clear headings so it can directly inform a Suno AI song title, style prompt, and lyrics in the next step.`,
+              extraLine
+            ])
+          : joinLines([
+              `당신은 현업 음악 프로듀서이자 A&R 크리에이티브 디렉터, 편곡가, 보컬 디렉터입니다.`,
+              hasLead
+                ? `아래에 전달된 **리드(기획안/초안/가이드)**를 먼저 정밀 분석하고, 이어서 레퍼런스 곡 "${artist} - ${song}"을(를) 음악적·음향적으로 정밀 분석한 뒤 두 요소를 결합할 방향을 정리해 주세요.`
+                : `레퍼런스 곡 "${artist} - ${song}"을(를) 음악적·음향적으로 정밀 분석해 주세요.`,
+              ``,
+              leadBlock,
+              ``,
+              `[${hasLead ? '레퍼런스 곡 정밀 분석 항목' : '정밀 분석 항목'}]`,
+              checklistText,
+              ``,
+              `[작성 지침]`,
+              `- 추상적인 감상평 대신 실제 수치와 전문 용어(예상 BPM, 조성 Key, 대표 코드 진행, 구체적 악기/신스/드럼 소스, 보컬 발성·음역·톤 질감) 위주로 구체적으로 정리해 주세요.`,
+              `- 벌스(Verse)와 후렴(Chorus)에서 편곡·에너지가 달라지는 지점도 짚어주세요.`,
+              hasLead ? `- 입력된 리드의 목적·필수 키워드·제약조건이 레퍼런스 사운드와 충돌 없이 시너지를 내는 융합 전략을 명확히 제시해 주세요.` : null,
+              `- 다음 단계에서 이 분석 결과를 바탕으로 Suno(수노) AI 곡 제목, 곡 스타일, 가사를 제작할 수 있도록 항목별로 깔끔하게 정리해 주세요.`,
+              extraLine
+            ]);
+      }
+
+      // Step 2
+      return isEnglish
+        ? joinLines([
+            hasLead
+              ? `Using BOTH the incoming Lead analysis and the detailed musical analysis of "${artist} - ${song}" above, create a Song Title, a ready-to-paste Suno AI Style prompt, and original Lyrics.`
+              : `Using the detailed musical analysis of "${artist} - ${song}" above, create a Song Title, a ready-to-paste Suno AI Style prompt, and original Lyrics.`,
+            ``,
+            `[Creative & Suno Guidelines]`,
+            hasLead ? `- Lead Alignment: Ensure all core objectives, target mood, and mandatory keywords from the analyzed Lead are naturally fulfilled.` : null,
+            `- Reference Fidelity: ${fidelityText}`,
+            `- Vocal Configuration: ${vocalText}`,
+            `- ${styleConstraint}`,
+            titleInstruction,
+            safetyRule,
+            lyricsInstruction,
+            extraLine,
+            ``,
+            outputFormat
+          ])
+        : joinLines([
+            hasLead
+              ? `방금 분석한 **입력 리드(기획 의도·키워드·제약)**와 **레퍼런스 곡 "${artist} - ${song}"의 음악적 특징**을 모두 반영하여, 곡 제목과 Suno(수노) AI에 바로 복사해 붙여넣을 수 있는 곡 스타일·오리지널 가사를 만들어 주세요.`
+              : `방금 분석한 "${artist} - ${song}"의 음악적 특징(BPM, 장르, 키/코드 무드, 악기 구성, 보컬 톤, 곡 전개)을 바탕으로, 곡 제목과 Suno(수노) AI에 바로 복사해 붙여넣을 수 있는 곡 스타일·오리지널 가사를 만들어 주세요.`,
+            ``,
+            `[제작 지침]`,
+            hasLead ? `- 리드 반영 규칙: 앞서 분석한 리드의 목적, 타겟 감성, 필수 키워드 및 요구사항을 가사와 편곡 디렉팅에 빠짐없이 녹여주세요.` : null,
+            `- 레퍼런스 반영 강도: ${fidelityText}`,
+            `- 보컬 구성: ${vocalText}`,
+            `- ${styleConstraint}`,
+            titleInstruction,
+            safetyRule,
+            lyricsInstruction,
+            extraLine,
+            ``,
+            outputFormat
+          ]);
+    }
+
+    if (mode === 'quick') {
+      return isEnglish
+        ? joinLines([
+            `Act as a music producer, A&R director, lyricist & Suno AI prompt engineer.`,
+            hasLead
+              ? `Concise Dual Analysis: First summarize the key intent/requirements of the incoming Lead below AND analyze "${artist} - ${song}" (BPM, genre, key/chords, instrumentation, vocal tone) in concise bullet points, then immediately generate a Song Title, a copy-ready Suno Style prompt, and original Lyrics.`
+              : `Briefly analyze "${artist} - ${song}" (BPM, genre, key/chords, instrumentation, vocal tone) in 5-7 concise bullet points, then immediately generate a Song Title, a copy-ready Suno Style prompt, and original Lyrics inspired by that sonic DNA.`,
+            ``,
+            leadBlock,
+            ``,
+            `[Suno Generation Rules]`,
+            `- Reference Fidelity: ${fidelityText}`,
+            `- Vocal Configuration: ${vocalText}`,
+            `- ${styleConstraint}`,
+            titleInstruction,
+            safetyRule,
+            lyricsInstruction,
+            extraLine,
+            ``,
+            outputFormat
+          ])
+        : joinLines([
+            `당신은 음악 프로듀서이자 A&R 디렉터, 작사가, Suno(수노) AI 프롬프트 엔지니어입니다.`,
+            hasLead
+              ? `아래 **입력된 리드**의 핵심 요구사항과 레퍼런스 곡 "${artist} - ${song}"의 핵심 음악 요소(BPM, 장르, 키/코드, 악기, 보컬 톤) 및 융합 방향을 6~8줄로 압축 분석한 뒤, 두 분석을 반영한 추천 곡 제목, 수노용 곡 스타일(1,000자 이내), 새 가사를 바로 만들어 주세요.`
+              : `레퍼런스 곡 "${artist} - ${song}"의 핵심 음악 요소(BPM, 장르, 키/코드 느낌, 핵심 악기, 보컬 톤)를 5~7줄로 압축 분석한 뒤, 그 분석을 반영한 추천 곡 제목, 수노용 곡 스타일(1,000자 이내), 새 가사를 바로 만들어 주세요.`,
+            ``,
+            leadBlock,
+            ``,
+            `[수노 생성 규칙]`,
+            `- 레퍼런스 반영 강도: ${fidelityText}`,
+            `- 보컬 구성: ${vocalText}`,
+            `- ${styleConstraint}`,
+            titleInstruction,
+            safetyRule,
+            lyricsInstruction,
+            extraLine,
+            ``,
+            outputFormat
+          ]);
+    }
+
+    // Default: all_in_one
+    return isEnglish
+      ? joinLines([
+          `You are a veteran music producer, A&R creative director, sound designer, bilingual lyricist, and Suno AI prompt architect.`,
+          hasLead
+            ? `First, conduct a thorough dual analysis of BOTH the incoming Creative Lead below AND the reference track "${artist} - ${song}", and define how to fuse them.`
+            : `First, conduct a detailed musical analysis of the reference track "${artist} - ${song}".`,
+          `Then, strictly based on your analysis, craft a compelling original Song Title, a copy-ready Suno "Style of Music" prompt, and original "Lyrics" with section-by-section instrumentation and vocal directives.`,
+          ``,
+          leadBlock,
+          ``,
+          `[PART 1: Reference Track Analysis Checklist]`,
+          checklistText,
+          ``,
+          `[PART 2: Suno AI Creation Rules]`,
+          hasLead ? `- Lead Integration: Ensure the Song Title, Style dynamics, and Lyrics faithfully fulfill the incoming Lead's objectives, target listener mood, and key messages.` : null,
+          `- Reference Fidelity: ${fidelityText}`,
+          `- Vocal Configuration: ${vocalText}`,
+          `- ${styleConstraint}`,
+          titleInstruction,
+          safetyRule,
+          lyricsInstruction,
+          extraLine,
+          ``,
+          outputFormat
+        ])
+      : joinLines([
+          `당신은 현업 음악 프로듀서이자 A&R 크리에이티브 디렉터, 사운드 디자이너, 전문 작사가, 그리고 Suno(수노) AI 프롬프트 아키텍트입니다.`,
+          hasLead
+            ? `먼저 아래에 전달된 **리드(기획안/초안/가이드)**와 레퍼런스 곡 "${artist} - ${song}"을(를) 각각 디테일하게 분석하고 두 요소의 융합 방향을 잡아주세요.`
+            : `먼저 레퍼런스 곡 "${artist} - ${song}"을(를) 음악적·음향적으로 디테일하게 분석해 주세요.`,
+          `그다음, 방금 분석한 내용을 그대로 반영하여 **추천 곡 제목**, Suno(수노)에 바로 복사·붙여넣기 할 수 있는 **곡 스타일(Style of Music)**, 그리고 **송폼별 악기·보컬 지시어가 포함된 창작 가사(Lyrics)**를 완성해 주세요.`,
+          ``,
+          leadBlock,
+          ``,
+          `[1단계: 레퍼런스 곡 정밀 분석 항목]`,
+          checklistText,
+          ``,
+          `[2단계: 분석 기반 수노(Suno) 제작 규칙]`,
+          hasLead ? `- 리드 반영 규칙: 위 리드 분석에서 도출된 기획 의도, 타겟 청자 정서, 필수 키워드 및 제약조건을 곡 제목·가사·편곡 디렉팅에 정확히 반영하세요.` : null,
+          `- 레퍼런스 반영 강도: ${fidelityText}`,
+          `- 보컬 구성: ${vocalText}`,
+          `- ${styleConstraint}`,
+          titleInstruction,
+          safetyRule,
+          lyricsInstruction,
+          extraLine,
+          ``,
+          outputFormat
+        ]);
+  }
+
+  function parseAiResult(rawText) {
+    const text = (rawText || '').trim();
+    const hAnalysis = /===\s*1\.\s*(?:리드\s*&\s*)?레퍼런스 정밀 분석\s*===/i;
+    const hTitle = /===\s*2\.\s*추천 곡 제목(?:\s*\(SONG TITLE\))?\s*===/i;
+    const hStyle = /===\s*(?:2|3)\.\s*SUNO STYLE OF MUSIC\s*===/i;
+    const hLyrics = /===\s*(?:3|4)\.\s*SUNO LYRICS\s*===/i;
+
+    const mAnalysis = text.match(hAnalysis);
+    const mTitle = text.match(hTitle);
+    const mStyle = text.match(hStyle);
+    const mLyrics = text.match(hLyrics);
+
+    let analysis = '';
+    let title = '';
+    let style = '';
+    let lyrics = '';
+
+    const markers = [
+      mAnalysis ? { key: 'analysis', start: mAnalysis.index, end: mAnalysis.index + mAnalysis[0].length } : null,
+      mTitle ? { key: 'title', start: mTitle.index, end: mTitle.index + mTitle[0].length } : null,
+      mStyle ? { key: 'style', start: mStyle.index, end: mStyle.index + mStyle[0].length } : null,
+      mLyrics ? { key: 'lyrics', start: mLyrics.index, end: mLyrics.index + mLyrics[0].length } : null
+    ]
+      .filter(Boolean)
+      .sort((a, b) => a.start - b.start);
+
+    if (markers.length === 0) {
+      analysis = text;
+    } else {
+      markers.forEach((marker, idx) => {
+        const nextStart = idx + 1 < markers.length ? markers[idx + 1].start : text.length;
+        const content = text.slice(marker.end, nextStart).trim();
+        if (marker.key === 'analysis') analysis = content;
+        if (marker.key === 'title') title = content;
+        if (marker.key === 'style') style = content;
+        if (marker.key === 'lyrics') lyrics = content;
+      });
+    }
+
+    const cleanCodeFences = (str) =>
+      str.replace(/^```[\w-]*\s*/i, '').replace(/\s*```$/i, '').trim();
+
+    return {
+      analysis: cleanCodeFences(analysis),
+      title: cleanCodeFences(title),
+      style: cleanCodeFences(style),
+      lyrics: cleanCodeFences(lyrics)
+    };
+  }
+
+  global.SunoPromptEngine = {
+    generatePrompt,
+    parseAiResult
+  };
+})(window);
+
+(function () {
+  'use strict';
+
+  const STORAGE_HISTORY_KEY = 'suno_ref_history_v1';
+  const STORAGE_API_KEY = 'suno_ref_api_v1';
+  const MAX_HISTORY = 15;
+
+  const state = {
+    twoStepTab: 1
+  };
+
+  const els = {
+    song: document.getElementById('input-song'),
+    artist: document.getElementById('input-artist'),
+    lead: document.getElementById('input-lead'),
+    leadActiveBadge: document.getElementById('lead-active-badge'),
+    btnLeadExample: document.getElementById('btn-lead-example'),
+    theme: document.getElementById('input-theme'),
+    sunoVersion: document.getElementById('select-suno-version'),
+    lyricsLangGroup: document.getElementById('lyrics-lang-group'),
+    fidelity: document.getElementById('select-fidelity'),
+    vocalGender: document.getElementById('select-vocal-gender'),
+    promptMode: document.getElementById('select-prompt-mode'),
+    extra: document.getElementById('input-extra'),
+    checklist: document.getElementById('analysis-checklist'),
+    includeTitle: document.getElementById('toggle-song-title'),
+    nativeLyrics: document.getElementById('toggle-native-lyrics'),
+    noArtistName: document.getElementById('toggle-no-artist-name'),
+    useMetatags: document.getElementById('toggle-metatags'),
+    promptLangEn: document.getElementById('toggle-prompt-lang'),
+
+    twoStepTabs: document.getElementById('two-step-tabs'),
+    promptOutput: document.getElementById('prompt-output'),
+    promptCharBadge: document.getElementById('prompt-char-badge'),
+    outputSubtitle: document.getElementById('output-subtitle'),
+
+    btnCopyPrompt: document.getElementById('btn-copy-prompt'),
+    btnReset: document.getElementById('btn-reset'),
+    btnHistoryToggle: document.getElementById('btn-history-toggle'),
+    btnClearHistory: document.getElementById('btn-clear-history'),
+    historyDrawer: document.getElementById('history-drawer'),
+    historyList: document.getElementById('history-list'),
+    historyCount: document.getElementById('history-count'),
+
+    provider: document.getElementById('select-provider'),
+    model: document.getElementById('input-model'),
+    apiKey: document.getElementById('input-api-key'),
+    btnSaveKey: document.getElementById('btn-save-key'),
+    btnRunAi: document.getElementById('btn-run-ai'),
+    runnerStatus: document.getElementById('runner-status'),
+    runnerResults: document.getElementById('runner-results'),
+    resAnalysisTitle: document.getElementById('res-analysis-title'),
+    resAnalysis: document.getElementById('res-analysis'),
+    resTitleBlock: document.getElementById('res-title-block'),
+    resTitle: document.getElementById('res-title'),
+    resStyle: document.getElementById('res-style'),
+    resStyleCount: document.getElementById('res-style-count'),
+    resLyrics: document.getElementById('res-lyrics'),
+
+    toast: document.getElementById('toast')
+  };
+
+  let toastTimer = null;
+
+  function showToast(message) {
+    els.toast.textContent = message;
+    els.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      els.toast.classList.remove('show');
+    }, 2400);
+  }
+
+  async function copyToClipboard(text) {
+    if (!text) return false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (_) {
+      // Fallback below
+    }
+
+    const helper = document.createElement('textarea');
+    helper.value = text;
+    helper.setAttribute('readonly', '');
+    helper.style.position = 'fixed';
+    helper.style.opacity = '0';
+    document.body.appendChild(helper);
+    helper.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch (_) {
+      ok = false;
+    }
+    document.body.removeChild(helper);
+    return ok;
+  }
+
+  function getSelectedAnalysisItems() {
+    return Array.from(els.checklist.querySelectorAll('input[type="checkbox"]:checked')).map(
+      (cb) => cb.value
+    );
+  }
+
+  function getSelectedLyricsLang() {
+    const checked = els.lyricsLangGroup.querySelector('input[name="lyrics-lang"]:checked');
+    return checked ? checked.value : 'ko';
+  }
+
+  function setSelectedLyricsLang(value) {
+    const target =
+      els.lyricsLangGroup.querySelector(`input[name="lyrics-lang"][value="${value}"]`) ||
+      els.lyricsLangGroup.querySelector('input[name="lyrics-lang"][value="ko"]');
+    if (target) target.checked = true;
+  }
+
+  function collectConfig() {
+    return {
+      song: els.song.value,
+      artist: els.artist.value,
+      lead: els.lead.value,
+      theme: els.theme.value,
+      sunoVersion: els.sunoVersion.value,
+      lyricsLang: getSelectedLyricsLang(),
+      fidelity: els.fidelity.value,
+      vocalGender: els.vocalGender.value,
+      promptMode: els.promptMode.value,
+      twoStepTab: state.twoStepTab,
+      extra: els.extra.value,
+      analysisItems: getSelectedAnalysisItems(),
+      includeTitle: els.includeTitle.checked,
+      nativeLyrics: els.nativeLyrics.checked,
+      noArtistName: els.noArtistName.checked,
+      useMetatags: els.useMetatags.checked,
+      promptLangEn: els.promptLangEn.checked
+    };
+  }
+
+  function renderPrompt() {
+    const config = collectConfig();
+    const isTwoStep = config.promptMode === 'two_step';
+    els.twoStepTabs.classList.toggle('hidden', !isTwoStep);
+
+    const promptText = window.SunoPromptEngine.generatePrompt(config);
+    els.promptOutput.value = promptText;
+    els.promptCharBadge.textContent = `${promptText.length.toLocaleString()}자`;
+
+    const hasCore = config.song.trim() && config.artist.trim();
+    const hasLead = Boolean(config.lead.trim());
+    els.leadActiveBadge.classList.toggle('hidden', !hasLead);
+
+    if (hasCore && hasLead) {
+      els.outputSubtitle.textContent = `리드 + "${config.artist.trim()} - ${config.song.trim()}" 동시 분석 프롬프트가 준비되었습니다.`;
+    } else if (hasCore) {
+      els.outputSubtitle.textContent = `"${config.artist.trim()} - ${config.song.trim()}" 기준 프롬프트가 준비되었습니다.`;
+    } else if (hasLead) {
+      els.outputSubtitle.textContent = '리드가 입력되었습니다. 레퍼런스 곡명과 가수명을 입력하면 동시 분석 프롬프트가 완성됩니다.';
+    } else {
+      els.outputSubtitle.textContent = '곡명과 가수명을 입력하면 [레퍼런스 곡명]/[가수] 자리가 자동으로 채워집니다.';
+    }
+  }
+
+  /* History Management */
+  function loadHistory() {
+    try {
+      const raw = localStorage.getItem(STORAGE_HISTORY_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveHistoryEntry(config) {
+    const song = config.song.trim();
+    const artist = config.artist.trim();
+    if (!song || !artist) return;
+
+    const list = loadHistory().filter(
+      (item) => !(item.song.toLowerCase() === song.toLowerCase() && item.artist.toLowerCase() === artist.toLowerCase())
+    );
+
+    list.unshift({
+      song,
+      artist,
+      lead: config.lead.trim(),
+      theme: config.theme.trim(),
+      sunoVersion: config.sunoVersion,
+      lyricsLang: config.lyricsLang,
+      fidelity: config.fidelity,
+      vocalGender: config.vocalGender,
+      extra: config.extra.trim(),
+      savedAt: new Date().toISOString()
+    });
+
+    if (list.length > MAX_HISTORY) list.length = MAX_HISTORY;
+    try {
+      localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(list));
+    } catch (_) {
+      // Ignore storage quota errors
+    }
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const list = loadHistory();
+    els.historyCount.textContent = String(list.length);
+
+    if (!list.length) {
+      els.historyList.innerHTML =
+        '<p class="empty-note">아직 저장된 기록이 없습니다. 프롬프트를 복사하거나 실행하면 자동으로 저장됩니다.</p>';
+      return;
+    }
+
+    els.historyList.innerHTML = '';
+    list.forEach((item) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'history-item';
+
+      const titleSpan = document.createElement('strong');
+      titleSpan.textContent = `${item.artist} - ${item.song}`;
+      btn.appendChild(titleSpan);
+
+      if (item.lead) {
+        const leadTag = document.createElement('span');
+        leadTag.className = 'badge badge-cyan';
+        leadTag.textContent = '+ 리드';
+        btn.appendChild(leadTag);
+      }
+
+      if (item.theme) {
+        const sub = document.createElement('small');
+        sub.textContent = item.theme.length > 22 ? `${item.theme.slice(0, 22)}...` : item.theme;
+        btn.appendChild(sub);
+      }
+
+      btn.addEventListener('click', () => {
+        els.song.value = item.song;
+        els.artist.value = item.artist;
+        els.lead.value = item.lead || '';
+        els.theme.value = item.theme || '';
+        els.sunoVersion.value = item.sunoVersion || 'v5_1000';
+        setSelectedLyricsLang(item.lyricsLang || 'ko');
+        els.fidelity.value = item.fidelity || 'balanced';
+        els.vocalGender.value = item.vocalGender || 'auto';
+        els.extra.value = item.extra || '';
+        renderPrompt();
+        els.historyDrawer.classList.add('hidden');
+        showToast(`"${item.artist} - ${item.song}" 설정을 불러왔습니다.`);
+      });
+
+      els.historyList.appendChild(btn);
+    });
+  }
+
+  /* Optional BYOK API Settings & Execution */
+  function loadApiSettings() {
+    try {
+      const raw = localStorage.getItem(STORAGE_API_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (saved.provider) els.provider.value = saved.provider;
+      if (saved.model) els.model.value = saved.model;
+      if (saved.apiKey) els.apiKey.value = saved.apiKey;
+    } catch (_) {
+      // Ignore
+    }
+  }
+
+  function saveApiSettings() {
+    const payload = {
+      provider: els.provider.value,
+      model: els.model.value.trim(),
+      apiKey: els.apiKey.value.trim()
+    };
+    try {
+      localStorage.setItem(STORAGE_API_KEY, JSON.stringify(payload));
+      showToast('API 설정이 브라우저에 저장되었습니다.');
+    } catch (_) {
+      showToast('브라우저 저장소에 저장하지 못했습니다.');
+    }
+  }
+
+  function setRunnerStatus(message, isError = false) {
+    els.runnerStatus.textContent = message;
+    els.runnerStatus.classList.remove('hidden', 'error');
+    if (isError) els.runnerStatus.classList.add('error');
+  }
+
+  async function runGemini(apiKey, model, promptText) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      model
+    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: promptText }] }],
+        generationConfig: { temperature: 0.7 }
+      })
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data?.error?.message || `Gemini API 오류 (${res.status})`);
+    }
+    const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('\n') || '';
+    if (!text) throw new Error('Gemini API에서 빈 응답이 반환되었습니다.');
+    return text;
+  }
+
+  async function runOpenAI(apiKey, model, promptText) {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: 'user', content: promptText }],
+        temperature: 0.7
+      })
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data?.error?.message || `OpenAI API 오류 (${res.status})`);
+    }
+    const text = data?.choices?.[0]?.message?.content || '';
+    if (!text) throw new Error('OpenAI API에서 빈 응답이 반환되었습니다.');
+    return text;
+  }
+
+  async function handleDirectRun() {
+    const config = collectConfig();
+    if (!config.song.trim() || !config.artist.trim()) {
+      showToast('먼저 레퍼런스 곡명과 가수명을 입력해 주세요.');
+      els.song.focus();
+      return;
+    }
+
+    const apiKey = els.apiKey.value.trim();
+    const model = els.model.value.trim();
+    const provider = els.provider.value;
+
+    if (!apiKey) {
+      setRunnerStatus('API Key를 입력해 주세요. (키가 없다면 위의 "프롬프트 전체 복사" 버튼으로 무료 AI 웹에 붙여넣어 사용하세요.)', true);
+      return;
+    }
+    if (!model) {
+      setRunnerStatus('모델명을 입력해 주세요.', true);
+      return;
+    }
+
+    // Direct runner works best with unified all_in_one output format
+    const runConfig = { ...config, promptMode: config.promptMode === 'two_step' ? 'all_in_one' : config.promptMode };
+    const promptText = window.SunoPromptEngine.generatePrompt(runConfig);
+
+    els.btnRunAi.disabled = true;
+    els.runnerResults.classList.add('hidden');
+    setRunnerStatus(`"${config.artist.trim()} - ${config.song.trim()}" 분석 및 수노 프롬프트를 생성하고 있습니다...`);
+
+    try {
+      const rawOutput =
+        provider === 'openai'
+          ? await runOpenAI(apiKey, model, promptText)
+          : await runGemini(apiKey, model, promptText);
+
+      const parsed = window.SunoPromptEngine.parseAiResult(rawOutput);
+      els.resAnalysisTitle.textContent = config.lead.trim()
+        ? '1. 리드 & 레퍼런스 정밀 분석'
+        : '1. 레퍼런스 정밀 분석';
+      els.resAnalysis.textContent = parsed.analysis || '(분석 내용 파싱 실패 - 원문을 확인해 주세요)';
+      if (parsed.title) {
+        els.resTitle.textContent = parsed.title;
+        els.resTitleBlock.classList.remove('hidden');
+      } else {
+        els.resTitle.textContent = '';
+        els.resTitleBlock.classList.add('hidden');
+      }
+      els.resStyle.textContent = parsed.style || '(스타일 추출 실패)';
+      els.resStyleCount.textContent = `${(parsed.style || '').length}자`;
+      els.resLyrics.textContent = parsed.lyrics || '(가사 추출 실패)';
+
+      els.runnerResults.classList.remove('hidden');
+      els.runnerStatus.classList.add('hidden');
+      saveHistoryEntry(config);
+      showToast('생성 완료! 스타일과 가사를 각각 복사해 Suno에 붙여넣으세요.');
+    } catch (err) {
+      setRunnerStatus(`실행 실패: ${err.message}`, true);
+    } finally {
+      els.btnRunAi.disabled = false;
+    }
+  }
+
+  /* Event Bindings */
+  function bindEvents() {
+    const liveInputs = [
+      els.song,
+      els.artist,
+      els.lead,
+      els.theme,
+      els.sunoVersion,
+      els.fidelity,
+      els.vocalGender,
+      els.promptMode,
+      els.extra,
+      els.includeTitle,
+      els.nativeLyrics,
+      els.noArtistName,
+      els.useMetatags,
+      els.promptLangEn
+    ];
+
+    liveInputs.forEach((el) => {
+      el.addEventListener('input', renderPrompt);
+      el.addEventListener('change', renderPrompt);
+    });
+
+    els.lyricsLangGroup.addEventListener('change', renderPrompt);
+    els.checklist.addEventListener('change', renderPrompt);
+
+    // Two-step subtabs
+    els.twoStepTabs.querySelectorAll('.subtab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.twoStepTab = Number(btn.dataset.step) || 1;
+        els.twoStepTabs.querySelectorAll('.subtab').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderPrompt();
+      });
+    });
+
+    // Lead example button
+    els.btnLeadExample.addEventListener('click', () => {
+      els.lead.value =
+        '2030 직장인 타겟 퇴근길 힐링 카페 브랜드 캠페인 곡. 너무 무겁거나 우울하지 않고 세련된 밤공기 감성이 느껴졌으면 좋겠음. 40초 안에 귀에 꽂히는 중독성 있는 후렴 훅 필요. 필수 키워드: 여백, 온기, 밤공기.';
+      renderPrompt();
+      showToast('리드 예시를 채웠습니다. 레퍼런스 곡과 함께 동시 분석됩니다.');
+    });
+
+    // Quick examples
+    document.querySelectorAll('.chip-example').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        els.song.value = chip.dataset.song || '';
+        els.artist.value = chip.dataset.artist || '';
+        els.theme.value = chip.dataset.theme || '';
+        renderPrompt();
+        showToast(`예시 "${chip.dataset.artist} - ${chip.dataset.song}" 적용됨`);
+      });
+    });
+
+    // Copy main prompt
+    els.btnCopyPrompt.addEventListener('click', async () => {
+      const config = collectConfig();
+      const text = els.promptOutput.value;
+      const ok = await copyToClipboard(text);
+      if (ok) {
+        saveHistoryEntry(config);
+        showToast('프롬프트가 복사되었습니다! ChatGPT/Gemini에 붙여넣으세요.');
+      } else {
+        showToast('복사에 실패했습니다. 텍스트 박스를 직접 드래그해 복사해 주세요.');
+      }
+    });
+
+    // Copy & Open AI buttons
+    document.querySelectorAll('.btn-ai').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const config = collectConfig();
+        const ok = await copyToClipboard(els.promptOutput.value);
+        if (ok) saveHistoryEntry(config);
+        window.open(btn.dataset.aiUrl, '_blank', 'noopener,noreferrer');
+        showToast('프롬프트 복사 완료! 열린 AI 창에서 Ctrl+V로 붙여넣으세요.');
+      });
+    });
+
+    // History drawer toggle & clear
+    els.btnHistoryToggle.addEventListener('click', () => {
+      els.historyDrawer.classList.toggle('hidden');
+    });
+
+    els.btnClearHistory.addEventListener('click', () => {
+      try {
+        localStorage.removeItem(STORAGE_HISTORY_KEY);
+      } catch (_) {
+        // Ignore storage errors
+      }
+      renderHistory();
+      showToast('최근 기록을 모두 삭제했습니다.');
+    });
+
+    // Reset button
+    els.btnReset.addEventListener('click', () => {
+      els.song.value = '';
+      els.artist.value = '';
+      els.lead.value = '';
+      els.theme.value = '';
+      els.extra.value = '';
+      els.sunoVersion.value = 'v5_1000';
+      setSelectedLyricsLang('ko');
+      els.fidelity.value = 'balanced';
+      els.vocalGender.value = 'auto';
+      els.promptMode.value = 'all_in_one';
+      els.includeTitle.checked = true;
+      els.nativeLyrics.checked = true;
+      els.noArtistName.checked = true;
+      els.useMetatags.checked = true;
+      els.promptLangEn.checked = false;
+      els.checklist.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+        cb.checked = true;
+      });
+      state.twoStepTab = 1;
+      renderPrompt();
+      showToast('입력 내용을 초기화했습니다.');
+    });
+
+    // Provider switch default model helper
+    els.provider.addEventListener('change', () => {
+      if (els.provider.value === 'openai' && els.model.value.startsWith('gemini')) {
+        els.model.value = 'gpt-4o-mini';
+      } else if (els.provider.value === 'gemini' && els.model.value.startsWith('gpt')) {
+        els.model.value = 'gemini-2.5-flash';
+      }
+    });
+
+    els.btnSaveKey.addEventListener('click', saveApiSettings);
+    els.btnRunAi.addEventListener('click', handleDirectRun);
+
+    // Individual copy buttons inside direct AI results
+    document.querySelectorAll('.copy-result-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const target = document.getElementById(btn.dataset.target);
+        if (!target) return;
+        const ok = await copyToClipboard(target.textContent);
+        showToast(ok ? '클립보드에 복사되었습니다!' : '복사에 실패했습니다.');
+      });
+    });
+  }
+
+  function init() {
+    loadApiSettings();
+    renderHistory();
+    bindEvents();
+    renderPrompt();
+  }
+
+  init();
+})();
+  </script>
+</body>
+</html>
